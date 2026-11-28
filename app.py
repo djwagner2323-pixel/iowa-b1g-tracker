@@ -4,9 +4,6 @@ import pandas as pd
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-# ==========================================
-# 1. PAGE CONFIG & MOBILE-FIRST STYLING
-# ==========================================
 st.set_page_config(
     page_title="Iowa Big Ten Championship Path",
     page_icon="🏈",
@@ -66,9 +63,6 @@ st.markdown("""
 
 CT = ZoneInfo("America/Chicago")
 
-# ==========================================
-# 2. GAME DEFINITIONS & SCENARIO ENGINE
-# ==========================================
 GAMES = [
     {
         "id": "ind_pur",
@@ -167,9 +161,6 @@ def evaluate_iowa_clinch(picks: dict):
         "This specific combination of outcomes drops Iowa behind on Big Ten multi-team tiebreakers. Flip USC, Oregon, or backup games to restore a clinching path."
     )
 
-# ==========================================
-# 3. LIVE ESPN API FETCHER (CACHED 60s)
-# ==========================================
 @st.cache_data(ttl=60)
 def fetch_live_big_ten_scores():
     url = "https://espn.com"
@@ -179,24 +170,30 @@ def fetch_live_big_ten_scores():
         resp.raise_for_status()
         data = resp.json()
         for event in data.get("events", []):
-            comp = event["competitions"][0]
+            comps = event.get("competitions", [])
+            if not comps:
+                continue
+            comp = comps[0]
             competitors = comp.get("competitors", [])
             if len(competitors) < 2:
                 continue
 
             team_map = {}
             for c in competitors:
-                name = c["team"]["location"]
+                name = c.get("team", {}).get("location", "")
                 score = int(c.get("score", 0) or 0)
                 team_map[name] = score
 
-            status_state = comp["status"]["type"]["state"]
-            status_detail = comp["status"]["type"]["shortDetail"]
+            status_type = comp.get("status", {}).get("type", {})
+            status_state = status_type.get("state", "pre")
+            status_detail = status_type.get("shortDetail", "")
 
             for g in GAMES:
-                t1, t2 = g["teams"][0], g["teams"][1]
+                t1 = g["teams"][0]
+                t2 = g["teams"][1]
                 if t1 in team_map and t2 in team_map:
-                    s1, s2 = team_map[t1], team_map[t2]
+                    s1 = team_map[t1]
+                    s2 = team_map[t2]
                     if status_state == "pre":
                         leader = g["default_root"]
                     else:
@@ -214,15 +211,13 @@ def fetch_live_big_ten_scores():
         pass
     return results
 
-# ==========================================
-# 4. GRAPHVIZ INTERACTIVE BRACKET
-# ==========================================
 def render_bracket_graphviz(picks: dict, clinched: bool):
     ind_col = "#FFCD00" if picks["ind_pur"] == "Indiana" else "#555555"
     usc_col = "#FFCD00" if picks["usc_ucla"] == "USC" else "#555555"
     ore_col = "#FFCD00" if picks["ore_wash"] == "Oregon" else "#555555"
     iowa_col = "#2EA043" if clinched else "#F85149"
     iowa_label = "IOWA HAWKEYES\\n(CLINCHED B1G TITLE GAME)" if clinched else "IOWA HAWKEYES\\n(ELIMINATED)"
+    edge_style = "solid" if clinched else "dashed"
 
     dot = f"""
     digraph B1G {{
@@ -245,14 +240,11 @@ def render_bracket_graphviz(picks: dict, clinched: bool):
         G3 -> TB [color="{ore_col}"];
         G4 -> TB [style=dashed, color="#888888"];
         TB -> IOWA [color="{iowa_col}", penwidth=3];
-        IOWA -> INDY [color="{iowa_col}", style={"solid" if clinched else "dashed"}];
+        IOWA -> INDY [color="{iowa_col}", style={edge_style}];
     }}
     """
     st.graphviz_chart(dot, use_container_width=True)
 
-# ==========================================
-# 5. MAIN UI LAYOUT (MOBILE-FRIENDLY)
-# ==========================================
 now_ct = datetime.now(CT).strftime("%a, %b %d, %Y • %I:%M:%S %p CT")
 
 st.markdown(f"""
@@ -279,17 +271,17 @@ live_data = fetch_live_big_ten_scores()
 
 active_picks = {}
 if mode.startswith("📡"):
-for g in GAMES:
-gid = g["id"]
-if gid in live_data:
-active_picks[gid] = live_data[gid]["leader"]
+    for g in GAMES:
+        gid = g["id"]
+        if gid in live_data:
+            active_picks[gid] = live_data[gid]["leader"]
+        else:
+            active_picks[gid] = g["default_root"]
 else:
-active_picks[gid] = g["default_root"]
-else:
-st.markdown("### 🎛️ Tap Winners to Simulate Iowa's Path")
-for g in GAMES:
-gid = g["id"]
-default_idx = g["teams"].index(g["default_root"])
+    st.markdown("### 🎛️ Tap Winners to Simulate Iowa's Path")
+    for g in GAMES:
+        gid = g["id"]
+        default_idx = g["teams"].index(g["default_root"])
 choice = st.radio(
 f"{g['label']} ({g['time_ct']} • {g['tv']})",
 g["teams"],
@@ -314,7 +306,9 @@ info = live_data.get(gid)
 if info:
 score_str = f"{info['t1']} {info['s1']} — {info['t2']} {info['s2']} ({info['detail']})"
 else:
-score_str = f"{g['teams'][0]} vs. {g['teams'][1]} (Scheduled • {g['time_ct']})"
+t1 = g["teams"][0]
+t2 = g["teams"][1]
+score_str = f"{t1} vs. {t2} (Scheduled • {g['time_ct']})"
 picked = active_picks[gid]
 badge = "✅ Rooting Pick" if picked == g["default_root"] else "⚠️ Upset / Alt Path"
 st.markdown(f"""
