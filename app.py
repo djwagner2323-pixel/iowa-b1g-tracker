@@ -77,7 +77,6 @@ GAMES = [
         "default_root": "Indiana",
         "time_ct": "11:00 AM CT",
         "tv": "FOX",
-        "tier": "Primary Rooting Guide (Highest Probability Path ~56%)",
         "note": "Indiana win locks in top-tier tiebreaker strength for Iowa."
     },
     {
@@ -87,7 +86,6 @@ GAMES = [
         "default_root": "USC",
         "time_ct": "2:30 PM CT",
         "tv": "NBC",
-        "tier": "Primary Rooting Guide (Highest Probability Path ~56%)",
         "note": "USC win is the highest-probability anchor for Iowa's tiebreaker."
     },
     {
@@ -97,7 +95,6 @@ GAMES = [
         "default_root": "Oregon",
         "time_ct": "6:30 PM CT",
         "tv": "NBC",
-        "tier": "Primary Rooting Guide (Highest Probability Path ~56%)",
         "note": "Oregon win completes the primary 3-game clinching path."
     },
     {
@@ -107,7 +104,6 @@ GAMES = [
         "default_root": "Penn State",
         "time_ct": "2:30 PM CT",
         "tv": "BTN",
-        "tier": "Secondary / Backup Tiebreaker Games",
         "note": "Affects opponent win-percentage tiebreakers if primary path splits."
     },
     {
@@ -117,58 +113,47 @@ GAMES = [
         "default_root": "Rutgers",
         "time_ct": "2:30 PM CT",
         "tv": "FS1",
-        "tier": "Secondary / Backup Tiebreaker Games",
         "note": "Down-ballot Big Ten cumulative record factor."
     }
 ]
 
 def evaluate_iowa_clinch(picks: dict):
-    """
-    Evaluates the 6 official Big Ten tiebreaker scenarios for Iowa.
-    Returns (status_code, title, explanation).
-    """
     ind = picks.get("ind_pur") == "Indiana"
     usc = picks.get("usc_ucla") == "USC"
     ore = picks.get("ore_wash") == "Oregon"
     psu = picks.get("psu_md") == "Penn State"
     rut = picks.get("msu_rut") == "Rutgers"
 
-    # Scenario 1: Primary Path (Indiana + USC + Oregon)
     if ind and usc and ore:
         return (
             "CLINCH",
             "IOWA CLINCHES BIG TEN CHAMPIONSHIP BERTH (Primary Path)",
             "Wins by Indiana, USC, and Oregon give Iowa the highest-probability (~56%) tiebreaker edge to reach Indianapolis."
         )
-    # Scenario 2: Indiana + USC + Washington + Penn State
     if ind and usc and not ore and psu:
         return (
             "CLINCH",
             "IOWA CLINCHES BIG TEN CHAMPIONSHIP BERTH (Scenario 2)",
             "Washington's upset of Oregon is offset by Indiana, USC, and Penn State wins preserving Iowa's conference opponent win %."
         )
-    # Scenario 3: Indiana + UCLA + Oregon + Rutgers
     if ind and not usc and ore and rut:
         return (
             "CLINCH",
             "IOWA CLINCHES BIG TEN CHAMPIONSHIP BERTH (Scenario 3)",
             "UCLA's upset of USC is covered by Indiana, Oregon, and Rutgers wins holding Iowa's cumulative opponent record."
         )
-    # Scenario 4: Purdue + USC + Oregon + Penn State + Rutgers
     if not ind and usc and ore and psu and rut:
         return (
             "CLINCH",
             "IOWA CLINCHES BIG TEN CHAMPIONSHIP BERTH (Scenario 4)",
             "Purdue's upset of Indiana requires USC, Oregon, Penn State, and Rutgers to all win to keep Iowa ahead on tiebreakers."
         )
-    # Scenario 5: Indiana + UCLA + Washington + Penn State + Rutgers
     if ind and not usc and not ore and psu and rut:
         return (
             "CLINCH",
             "IOWA CLINCHES BIG TEN CHAMPIONSHIP BERTH (Chaos Backup Scenario 5)",
             "Both West Coast favorites fell, but Indiana, Penn State, and Rutgers wins rescue Iowa's multi-team tiebreaker."
         )
-    # Scenario 6: Purdue + USC + Washington + Penn State + Rutgers
     if not ind and usc and not ore and psu and rut:
         return (
             "CLINCH",
@@ -205,11 +190,11 @@ def fetch_live_big_ten_scores():
                 score = int(c.get("score", 0) or 0)
                 team_map[name] = score
 
-            status_state = comp["status"]["type"]["state"]  # pre, in, post
+            status_state = comp["status"]["type"]["state"]
             status_detail = comp["status"]["type"]["shortDetail"]
 
             for g in GAMES:
-                t1, t2 = g["teams"]
+                t1, t2 = g["teams"][0], g["teams"][1]
                 if t1 in team_map and t2 in team_map:
                     s1, s2 = team_map[t1], team_map[t2]
                     if status_state == "pre":
@@ -263,40 +248,34 @@ def render_bracket_graphviz(picks: dict, clinched: bool):
         IOWA -> INDY [color="{iowa_col}", style={"solid" if clinched else "dashed"}];
     }}
     """
-st.graphviz_chart(dot, use_container_width=True)
+    st.graphviz_chart(dot, use_container_width=True)
 
-==========================================
-
-
-5. MAIN UI LAYOUT (MOBILE-FRIENDLY)
-
-
-==========================================
-
+# ==========================================
+# 5. MAIN UI LAYOUT (MOBILE-FRIENDLY)
+# ==========================================
 now_ct = datetime.now(CT).strftime("%a, %b %d, %Y • %I:%M:%S %p CT")
+
 st.markdown(f"""
-
-🏈 Iowa Big Ten Championship Path
-Live Tiebreaker Tracker & Scenario Simulator • Updated {now_ct}
+<div class="hawkeye-banner">
+    <h1>🏈 Iowa Big Ten Championship Path</h1>
+    <p>Live Tiebreaker Tracker & Scenario Simulator • Updated {now_ct}</p>
+</div>
 """, unsafe_allow_html=True)
-
-Top-level Mode Switcher (Mobile Friendly - No Sidebar Required)
 
 col_mode, col_refresh = st.columns([3, 1])
 with col_mode:
-mode = st.radio(
-"Tracker Mode",
-["📡 Live ESPN Scoreboard Mode", "🎛️ Manual 'What-If' Simulator"],
-horizontal=True,
-label_visibility="collapsed"
-)
+    mode = st.radio(
+        "Tracker Mode",
+        ["📡 Live ESPN Scoreboard Mode", "🎛️ Manual 'What-If' Simulator"],
+        horizontal=True,
+        label_visibility="collapsed"
+    )
 with col_refresh:
-if st.button("🔄 Refresh Scores"):
-st.cache_data.clear()
-st.rerun()
-live_data = fetch_live_big_ten_scores()
+    if st.button("🔄 Refresh Scores"):
+        st.cache_data.clear()
+        st.rerun()
 
-Determine active picks based on mode
+live_data = fetch_live_big_ten_scores()
 
 active_picks = {}
 if mode.startswith("📡"):
@@ -319,9 +298,6 @@ horizontal=True,
 key=f"manual_{gid}"
 )
 active_picks[gid] = choice
-
-Evaluate Iowa Status
-
 status_code, status_title, status_desc = evaluate_iowa_clinch(active_picks)
 card_class = "clinch-card" if status_code == "CLINCH" else "elim-card"
 st.markdown(f"""
@@ -329,14 +305,8 @@ st.markdown(f"""
 {status_title}
 {status_desc}
 """, unsafe_allow_html=True)
-
-Interactive Bracket Diagram
-
 st.subheader("📊 Live Scenario & Tiebreaker Bracket")
 render_bracket_graphviz(active_picks, status_code == "CLINCH")
-
-Chronological Season Tiers
-
 st.subheader("🗓️ Tier 1: Today's Big Ten Rooting Guide (Sat, Nov 28)")
 for g in GAMES:
 gid = g["id"]
@@ -355,6 +325,7 @@ st.markdown(f"""
 
 {score_str}
 {g['note']}
+
 """, unsafe_allow_html=True)
 st.subheader("🏆 Tier 2 & 3: Postseason Schedule (Central Time)")
 postseason_df = pd.DataFrame([
