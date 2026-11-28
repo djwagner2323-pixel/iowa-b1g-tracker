@@ -63,11 +63,11 @@ st.markdown("""
 
 CT = ZoneInfo("America/Chicago")
 
-GAMES = [
+GAMES = (
     {
         "id": "ind_pur",
         "label": "Indiana vs. Purdue",
-        "teams": ["Indiana", "Purdue"],
+        "teams": ("Indiana", "Purdue"),
         "default_root": "Indiana",
         "time_ct": "11:00 AM CT",
         "tv": "FOX",
@@ -76,7 +76,7 @@ GAMES = [
     {
         "id": "usc_ucla",
         "label": "USC vs. UCLA",
-        "teams": ["USC", "UCLA"],
+        "teams": ("USC", "UCLA"),
         "default_root": "USC",
         "time_ct": "2:30 PM CT",
         "tv": "NBC",
@@ -85,7 +85,7 @@ GAMES = [
     {
         "id": "ore_wash",
         "label": "Oregon vs. Washington",
-        "teams": ["Oregon", "Washington"],
+        "teams": ("Oregon", "Washington"),
         "default_root": "Oregon",
         "time_ct": "6:30 PM CT",
         "tv": "NBC",
@@ -94,7 +94,7 @@ GAMES = [
     {
         "id": "psu_md",
         "label": "Penn State vs. Maryland",
-        "teams": ["Penn State", "Maryland"],
+        "teams": ("Penn State", "Maryland"),
         "default_root": "Penn State",
         "time_ct": "2:30 PM CT",
         "tv": "BTN",
@@ -103,15 +103,15 @@ GAMES = [
     {
         "id": "msu_rut",
         "label": "Michigan State vs. Rutgers",
-        "teams": ["Michigan State", "Rutgers"],
+        "teams": ("Michigan State", "Rutgers"),
         "default_root": "Rutgers",
         "time_ct": "2:30 PM CT",
         "tv": "FS1",
         "note": "Down-ballot Big Ten cumulative record factor."
     }
-]
+)
 
-def evaluate_iowa_clinch(picks: dict):
+def evaluate_iowa_clinch(picks):
     ind = picks.get("ind_pur") == "Indiana"
     usc = picks.get("usc_ucla") == "USC"
     ore = picks.get("ore_wash") == "Oregon"
@@ -169,12 +169,11 @@ def fetch_live_big_ten_scores():
         resp = requests.get(url, timeout=6)
         resp.raise_for_status()
         data = resp.json()
-        for event in data.get("events", []):
-            comps = event.get("competitions", [])
-            if not comps:
+        for event in data.get("events", ()):
+            comp = next(iter(event.get("competitions", ())), None)
+            if not comp:
                 continue
-            comp = comps[0]
-            competitors = comp.get("competitors", [])
+            competitors = comp.get("competitors", ())
             if len(competitors) < 2:
                 continue
 
@@ -189,32 +188,33 @@ def fetch_live_big_ten_scores():
             status_detail = status_type.get("shortDetail", "")
 
             for g in GAMES:
-                t1 = g["teams"][0]
-                t2 = g["teams"][1]
+                t1, t2 = g.get("teams")
                 if t1 in team_map and t2 in team_map:
-                    s1 = team_map[t1]
-                    s2 = team_map[t2]
+                    s1 = team_map.get(t1, 0)
+                    s2 = team_map.get(t2, 0)
                     if status_state == "pre":
-                        leader = g["default_root"]
+                        leader = g.get("default_root")
                     else:
                         leader = t1 if s1 >= s2 else t2
-                    results[g["id"]] = {
-                        "t1": t1,
-                        "s1": s1,
-                        "t2": t2,
-                        "s2": s2,
-                        "state": status_state,
-                        "detail": status_detail,
-                        "leader": leader
-                    }
+                    results.update({
+                        g.get("id"): {
+                            "t1": t1,
+                            "s1": s1,
+                            "t2": t2,
+                            "s2": s2,
+                            "state": status_state,
+                            "detail": status_detail,
+                            "leader": leader
+                        }
+                    })
     except Exception:
         pass
     return results
 
-def render_bracket_graphviz(picks: dict, clinched: bool):
-    ind_col = "#FFCD00" if picks["ind_pur"] == "Indiana" else "#555555"
-    usc_col = "#FFCD00" if picks["usc_ucla"] == "USC" else "#555555"
-    ore_col = "#FFCD00" if picks["ore_wash"] == "Oregon" else "#555555"
+def render_bracket_graphviz(picks, clinched):
+    ind_col = "#FFCD00" if picks.get("ind_pur") == "Indiana" else "#555555"
+    usc_col = "#FFCD00" if picks.get("usc_ucla") == "USC" else "#555555"
+    ore_col = "#FFCD00" if picks.get("ore_wash") == "Oregon" else "#555555"
     iowa_col = "#2EA043" if clinched else "#F85149"
     iowa_label = "IOWA HAWKEYES\\n(CLINCHED B1G TITLE GAME)" if clinched else "IOWA HAWKEYES\\n(ELIMINATED)"
     edge_style = "solid" if clinched else "dashed"
@@ -226,10 +226,10 @@ def render_bracket_graphviz(picks: dict, clinched: bool):
         node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11, fontcolor="#FFFFFF", color="#3A3F4B", fillcolor="#1A1D24"];
         edge [color="#555555", penwidth=2];
 
-        G1 [label="11:00 AM CT | FOX\\nIndiana vs Purdue\\nWinner: {picks['ind_pur']}", color="{ind_col}", penwidth=2.5];
-        G2 [label="2:30 PM CT | NBC\\nUSC vs UCLA\\nWinner: {picks['usc_ucla']}", color="{usc_col}", penwidth=2.5];
-        G3 [label="6:30 PM CT | NBC\\nOregon vs Washington\\nWinner: {picks['ore_wash']}", color="{ore_col}", penwidth=2.5];
-        G4 [label="Backup Tiebreakers\\nPSU/MD: {picks['psu_md']}\\nMSU/RUT: {picks['msu_rut']}", color="#FFCD00"];
+        G1 [label="11:00 AM CT | FOX\\nIndiana vs Purdue\\nWinner: {picks.get('ind_pur')}", color="{ind_col}", penwidth=2.5];
+        G2 [label="2:30 PM CT | NBC\\nUSC vs UCLA\\nWinner: {picks.get('usc_ucla')}", color="{usc_col}", penwidth=2.5];
+        G3 [label="6:30 PM CT | NBC\\nOregon vs Washington\\nWinner: {picks.get('ore_wash')}", color="{ore_col}", penwidth=2.5];
+        G4 [label="Backup Tiebreakers\\nPSU/MD: {picks.get('psu_md')}\\nMSU/RUT: {picks.get('msu_rut')}", color="#FFCD00"];
 
         TB [label="Big Ten Multi-Team\\nTiebreaker Matrix", fillcolor="#252A34", color="#FFCD00"];
         IOWA [label="{iowa_label}", fillcolor="{iowa_col}", fontcolor="#FFFFFF", penwidth=3];
@@ -254,11 +254,11 @@ st.markdown(f"""
 </div>
 """, unsafe_allow_html=True)
 
-col_mode, col_refresh = st.columns([3, 1])
+col_mode, col_refresh = st.columns((3, 1))
 with col_mode:
     mode = st.radio(
         "Tracker Mode",
-        ["📡 Live ESPN Scoreboard Mode", "🎛️ Manual 'What-If' Simulator"],
+        ("📡 Live ESPN Scoreboard Mode", "🎛️ Manual 'What-If' Simulator"),
         horizontal=True,
         label_visibility="collapsed"
     )
@@ -272,24 +272,25 @@ live_data = fetch_live_big_ten_scores()
 active_picks = {}
 if mode.startswith("📡"):
     for g in GAMES:
-        gid = g["id"]
+        gid = g.get("id")
         if gid in live_data:
-            active_picks[gid] = live_data[gid]["leader"]
+            active_picks.update({gid: live_data.get(gid).get("leader")})
         else:
-            active_picks[gid] = g["default_root"]
+            active_picks.update({gid: g.get("default_root")})
 else:
-    st.markdown("### 🎛️ Tap Winners to Simulate Iowa's Path")
-    for g in GAMES:
-        gid = g["id"]
-        default_idx = g["teams"].index(g["default_root"])
+st.markdown("### 🎛️ Tap Winners to Simulate Iowa's Path")
+for g in GAMES:
+gid = g.get("id")
+teams = g.get("teams")
+default_idx = teams.index(g.get("default_root"))
 choice = st.radio(
-f"{g['label']} ({g['time_ct']} • {g['tv']})",
-g["teams"],
+f"{g.get('label')} ({g.get('time_ct')} • {g.get('tv')})",
+teams,
 index=default_idx,
 horizontal=True,
 key=f"manual_{gid}"
 )
-active_picks[gid] = choice
+active_picks.update({gid: choice})
 status_code, status_title, status_desc = evaluate_iowa_clinch(active_picks)
 card_class = "clinch-card" if status_code == "CLINCH" else "elim-card"
 st.markdown(f"""
@@ -301,32 +302,31 @@ st.subheader("📊 Live Scenario & Tiebreaker Bracket")
 render_bracket_graphviz(active_picks, status_code == "CLINCH")
 st.subheader("🗓️ Tier 1: Today's Big Ten Rooting Guide (Sat, Nov 28)")
 for g in GAMES:
-gid = g["id"]
+gid = g.get("id")
 info = live_data.get(gid)
 if info:
-score_str = f"{info['t1']} {info['s1']} — {info['t2']} {info['s2']} ({info['detail']})"
+score_str = f"{info.get('t1')} {info.get('s1')} — {info.get('t2')} {info.get('s2')} ({info.get('detail')})"
 else:
-t1 = g["teams"][0]
-t2 = g["teams"][1]
-score_str = f"{t1} vs. {t2} (Scheduled • {g['time_ct']})"
-picked = active_picks[gid]
-badge = "✅ Rooting Pick" if picked == g["default_root"] else "⚠️ Upset / Alt Path"
+t1, t2 = g.get("teams")
+score_str = f"{t1} vs. {t2} (Scheduled • {g.get('time_ct')})"
+picked = active_picks.get(gid)
+badge = "✅ Rooting Pick" if picked == g.get("default_root") else "⚠️ Upset / Alt Path"
 st.markdown(f"""
 
 
-{g['time_ct']} • {g['tv']}
+{g.get('time_ct')} • {g.get('tv')}
 {badge}: {picked}
 
 {score_str}
-{g['note']}
+{g.get('note')}
 
 """, unsafe_allow_html=True)
 st.subheader("🏆 Tier 2 & 3: Postseason Schedule (Central Time)")
-postseason_df = pd.DataFrame([
+postseason_df = pd.DataFrame((
 {"Tier": "Championship Week", "Date": "Fri, Dec 5, 2026", "Time (CT)": "7:00 PM CT", "Event": "Big Ten Championship Game (Indianapolis, IN)", "Network": "FOX"},
 {"Tier": "CFP First Round", "Date": "Fri–Sat, Dec 18–19, 2026", "Time (CT)": "TBD CT", "Event": "College Football Playoff First Round (Campus Sites)", "Network": "ESPN / TNT"},
 {"Tier": "CFP Quarterfinals", "Date": "Wed–Thu, Dec 30–31, 2026", "Time (CT)": "TBD CT", "Event": "Fiesta, Orange, Rose & Sugar Bowls", "Network": "ESPN"},
 {"Tier": "CFP Semifinals", "Date": "Thu–Fri, Jan 14–15, 2027", "Time (CT)": "6:30 PM CT", "Event": "Cotton Bowl & Peach Bowl", "Network": "ESPN"},
 {"Tier": "CFP National Title", "Date": "Mon, Jan 25, 2027", "Time (CT)": "6:30 PM CT", "Event": "CFP National Championship Game", "Network": "ESPN"},
-])
+))
 st.dataframe(postseason_df, use_container_width=True, hide_index=True)
