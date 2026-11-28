@@ -163,6 +163,26 @@ def fetch_live_scores():
         pass
     return live_data
 
+def get_status_banner(outcomes):
+    osu_mich = outcomes["osu_mich"]
+    wash_ore = outcomes["wash_ore"]
+    ucla_usc = outcomes["ucla_usc"]
+    ind_pur = outcomes["ind_pur"]
+    rut_msu = outcomes["rut_msu"]
+    md_psu = outcomes["md_psu"]
+
+    if osu_mich == "Michigan":
+        return '<div class="status-banner status-eliminated">❌ ELIMINATED: A Michigan win eliminates Iowa from Big Ten Championship contention.</div>'
+    if osu_mich == "Ohio State" and wash_ore == "Washington" and ucla_usc == "UCLA":
+        return '<div class="status-banner status-clinched">🏆 CLINCHED! Iowa is heading to Indianapolis for the Big Ten Championship Game!</div>'
+    if osu_mich == "Ohio State" and wash_ore == "Washington" and ucla_usc == "USC" and (ind_pur == "Purdue" or rut_msu == "Rutgers" or md_psu == "Maryland"):
+        return '<div class="status-banner status-clinched">🏆 CLINCHED VIA TIEBREAKER! Iowa advances to Indianapolis!</div>'
+    if osu_mich == "Ohio State" and wash_ore == "Oregon" and ucla_usc == "UCLA" and ind_pur == "Purdue" and rut_msu == "Rutgers":
+        return '<div class="status-banner status-clinched">🏆 CLINCHED VIA MULTI-TEAM TIEBREAKER! Iowa advances to Indianapolis!</div>'
+    if all(v != "Pending" for v in outcomes.values()):
+        return '<div class="status-banner status-eliminated">❌ ELIMINATED: Tiebreakers do not fall in Iowa\'s favor under these results.</div>'
+    return '<div class="status-banner status-alive">⏳ IN CONTENTION: Waiting on remaining games to finish.</div>'
+
 st.markdown(
     """
     <div class="header-box">
@@ -232,17 +252,4 @@ else:
                 horizontal=True,
             )
 
-osu_mich, wash_ore, ucla_usc = outcomes["osu_mich"], outcomes["wash_ore"], outcomes["ucla_usc"]
-ind_pur, rut_msu, md_psu = outcomes["ind_pur"], outcomes["rut_msu"], outcomes["md_psu"]
-
-if osu_mich == "Michigan":
-    st.markdown('<div class="status-banner status-eliminated">❌ ELIMINATED: A Michigan win eliminates Iowa from Big Ten Championship contention.</div>', unsafe_allow_html=True)
-elif osu_mich == "Ohio State" and wash_ore == "Washington" and ucla_usc == "UCLA":
-    st.markdown('<div class="status-banner status-clinched">🏆 CLINCHED! Iowa is heading to Indianapolis for the Big Ten Championship Game!</div>', unsafe_allow_html=True)
-elif osu_mich == "Ohio State" and wash_ore == "Washington" and ucla_usc == "USC" and (ind_pur == "Purdue" or rut_msu == "Rutgers" or md_psu == "Maryland"):
-    st.markdown('<div class="status-banner status-clinched">🏆 CLINCHED VIA TIEBREAKER! Iowa advances to Indianapolis!</div>', unsafe_allow_html=True)
-elif osu_mich == "Ohio State" and wash_ore == "Oregon" and ucla_usc == "UCLA" and ind_pur == "Purdue" and rut_msu == "Rutgers":
-    st.markdown('<div class="status-banner status-clinched">🏆 CLINCHED VIA MULTI-TEAM TIEBREAKER! Iowa advances to Indianapolis!</div>', unsafe_allow_html=True)
-elif all(v != "Pending" for v in outcomes.values()):
-    st.markdown('<div class="status-banner status-eliminated">❌ ELIMINATED: Tiebreakers do not fall in Iowa\'s favor under these results.</div>', unsafe_allow_html=True)
-else:
+banner_html = get_status_banner(outcomes)
